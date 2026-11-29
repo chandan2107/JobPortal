@@ -59,6 +59,11 @@ axiosInstance.interceptors.response.use(
         // Only redirect if this is an unauthorized request on a protected page
         if (!isPublicPage && !isAuthCheck) {
           localStorage.removeItem("token");
+          fetch(`${BASE_URL}/api/auth/logout`, {
+            method: "POST",
+            credentials: "include",
+            keepalive: true,
+          }).catch(() => {});
           window.location.href = "/login";
         }
       } else if (error.response.status === 500) {

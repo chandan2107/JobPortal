@@ -1,6 +1,6 @@
 const express = require("express");
 const https = require("https");
-const { register, login, logout, getMe, verifyOtp, requestVerification } = require("../controllers/authController");
+const { register, login, logout, getMe, verifyOtp, requestVerification, sendEmailVerificationOtp, verifyEmailOtp } = require("../controllers/authController");
 const { protect } = require("../middleware/authMiddleware");
 const upload = require("../middleware/uploadMiddleware");
 const { uploadToCloudinary, cloudinary } = require("../config/cloudinary");
@@ -14,6 +14,8 @@ router.post("/verify-otp", verifyOtp);
 router.post("/logout", logout);
 router.get("/me", protect, getMe);
 router.post("/request-verification", protect, requestVerification);
+router.post("/send-email-otp", protect, sendEmailVerificationOtp);
+router.post("/verify-email-otp", protect, verifyEmailOtp);
 
 // File/Image upload route via Cloudinary
 router.post("/upload-image", upload.single("image"), async (req, res) => {

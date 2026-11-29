@@ -26,9 +26,16 @@ resumeHeadline: { type: String, default: "" },
 companyName: String,
 companyDescription: String,
 companyLogo: String,
+companyWebsite: { type: String, default: "" },
+companyLinkedIn: { type: String, default: "" },
+companyIndustry: { type: String, default: "" },
+companySize: { type: String, default: "" },
+companyLocation: { type: String, default: "" },
+companyFoundedYear: { type: String, default: "" },
 // OTP verification
 otp: String,
 otpExpiry: Date,
+isEmailVerified: { type: Boolean, default: false },
 // Company verification by admin
 verificationStatus: { type: String, enum: ["none", "pending", "approved", "rejected"], default: "none" },
 verificationNote: String,  // Admin rejection reason

@@ -90,7 +90,7 @@ const EmployerDashboard = () => {
               value={dashboardData?.counts?.totalActiveJobs || 0}
               icon={Briefcase}
               trend
-              trendValue={`${dashboardData?.counts?.trends?.activeJobs || 0}%`}
+              trendValue={`${dashboardData?.counts?.trends?.activeJob ?? dashboardData?.counts?.trends?.activeJobs ?? 0}%`}
               color="blue"
             />
             <StatCard
@@ -98,7 +98,7 @@ const EmployerDashboard = () => {
               value={dashboardData?.counts?.totalApplications || 0}
               icon={Users}
               trend
-              trendValue={`${dashboardData?.counts?.trends?.totalApplicants || 0}`}
+              trendValue={`${dashboardData?.counts?.trends?.totalApplicants || 0}%`}
               color="green"
             />
             <StatCard

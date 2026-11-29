@@ -10,6 +10,7 @@ import {
   Bot,
   Briefcase,
   Loader2,
+  Info,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useAuth } from "../../context/AuthContext";
@@ -46,12 +47,22 @@ const JobDetails = () => {
     }
   };
 
+  const requireVerifiedEmail = () => {
+    if (user?.role === "jobSeeker" && !user?.isEmailVerified) {
+      toast.error("Please verify your email in your Profile page first.");
+      navigate("/profile");
+      return false;
+    }
+    return true;
+  };
+
   const applyToJob = async () => {
     if (!isAuthenticated || !user) {
       toast.error("Please login to apply for jobs");
       navigate("/login");
       return;
     }
+    if (!requireVerifiedEmail()) return;
     try {
       setApplying(true);
       if (jobId) {
@@ -73,6 +84,7 @@ const JobDetails = () => {
       navigate("/login");
       return;
     }
+    if (!jobDetails?.isSaved && !requireVerifiedEmail()) return;
     try {
       if (jobDetails?.isSaved) {
         await axiosInstance.delete(API_PATHS.SAVED_JOBS.UNSAVE_JOB(jobId));
@@ -249,7 +261,10 @@ const JobDetails = () => {
                       <motion.button
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.96 }}
-                        onClick={() => navigate(`/mock-interview?jobId=${jobDetails?._id}`)}
+                        onClick={() => {
+                          if (!requireVerifiedEmail()) return;
+                          navigate(`/mock-interview?jobId=${jobDetails?._id}`);
+                        }}
                         className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-gray-700 dark:text-zinc-200 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 hover:border-blue-300 dark:hover:border-blue-700 hover:text-blue-600 dark:hover:text-blue-400 transition-all cursor-pointer"
                         title="Practice AI voice interview for this job posting"
                       >
@@ -293,9 +308,30 @@ const JobDetails = () => {
                     <p className="text-xs font-semibold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-0.5">
                       Compensation
                     </p>
-                    <p className="text-xl font-bold text-gray-900 dark:text-white">
-                      ₹{jobDetails.salaryMin?.toLocaleString("en-IN")} – ₹{jobDetails.salaryMax?.toLocaleString("en-IN")}
-                      <span className="text-xs font-medium text-gray-500 dark:text-zinc-400 ml-1.5">per month</span>
+                    <p className="text-xl font-bold text-gray-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                      {jobDetails.salaryType === "lpa" ? (
+                        <>
+                          <span>{jobDetails.salaryMin || jobDetails.salaryMax}LPA</span>
+                          <span
+                            className="relative group/ctc inline-flex items-center"
+                            title="Actual in-hand salary may vary based on deductions, taxes, and salary structure."
+                          >
+                            <Info className="w-3 h-3 text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-300 cursor-help" />
+                            <span className="pointer-events-none opacity-0 group-hover/ctc:opacity-100 transition-opacity absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 w-64 px-2.5 py-1.5 rounded-lg bg-gray-900 dark:bg-zinc-800 text-white text-[11px] font-normal leading-snug text-center shadow-lg z-20">
+                              Actual in-hand salary may vary based on deductions, taxes, and salary structure.
+                            </span>
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span>
+                            ₹{jobDetails.salaryMin?.toLocaleString("en-IN")} – ₹{jobDetails.salaryMax?.toLocaleString("en-IN")}
+                          </span>
+                          <span className="text-xs font-medium text-gray-500 dark:text-zinc-400">
+                            per month
+                          </span>
+                        </>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -328,9 +364,32 @@ const JobDetails = () => {
                 <span className="w-1 h-5 bg-blue-600 dark:bg-blue-500 rounded-full inline-block" />
                 About This Role
               </h3>
-              <div className="text-gray-600 dark:text-zinc-300 leading-relaxed text-sm whitespace-pre-line">
-                {jobDetails.description}
-              </div>
+              {(() => {
+                const rawLines = String(jobDetails.description || "")
+                  .split(/\r?\n/)
+                  .map((l) => l.trim())
+                  .filter(Boolean);
+                const isNumbered = rawLines.length > 0 && rawLines.every((l) => /^\d+[.)]\s+/.test(l));
+                if (!isNumbered) {
+                  return (
+                    <div className="text-gray-600 dark:text-zinc-300 leading-relaxed text-sm whitespace-pre-line">
+                      {jobDetails.description}
+                    </div>
+                  );
+                }
+                return (
+                  <ol className="space-y-2">
+                    {rawLines.map((line, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5 text-sm text-gray-600 dark:text-zinc-300 leading-relaxed">
+                        <span className="font-semibold text-gray-500 dark:text-zinc-400 w-5 flex-shrink-0 text-right">
+                          {idx + 1}.
+                        </span>
+                        <span>{line.replace(/^\d+[.)]\s+/, "")}</span>
+                      </li>
+                    ))}
+                  </ol>
+                );
+              })()}
             </div>
 
             {/* Requirements */}
@@ -339,9 +398,27 @@ const JobDetails = () => {
                 <span className="w-1 h-5 bg-blue-500 dark:bg-blue-400 rounded-full inline-block" />
                 What We're Looking For
               </h3>
-              <div className="text-gray-600 dark:text-zinc-300 leading-relaxed text-sm whitespace-pre-line">
-                {jobDetails.requirements}
-              </div>
+              {(() => {
+                const lines = String(jobDetails.requirements || "")
+                  .split(/\r?\n/)
+                  .map((l) => l.replace(/^\s*(?:\d+[.)]\s*|[-•*]\s*)/, "").trim())
+                  .filter(Boolean);
+                if (lines.length === 0) {
+                  return <p className="text-gray-500 dark:text-zinc-400 text-sm">No requirements specified.</p>;
+                }
+                return (
+                  <ol className="space-y-2">
+                    {lines.map((req, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5 text-sm text-gray-600 dark:text-zinc-300 leading-relaxed">
+                        <span className="font-semibold text-gray-500 dark:text-zinc-400 w-5 flex-shrink-0 text-right">
+                          {idx + 1}.
+                        </span>
+                        <span>{req}</span>
+                      </li>
+                    ))}
+                  </ol>
+                );
+              })()}
             </div>
 
             {/* Bottom Apply */}

@@ -16,6 +16,7 @@ const jobSchema = new mongoose.Schema(
 
     salaryMin: { type: Number },
     salaryMax: { type: Number },
+    salaryType: { type: String, enum: ["month", "lpa"], default: "month" },
     vacancies: { type: Number, min: 1 },
     isClosed: { type: Boolean, default: false },
   },

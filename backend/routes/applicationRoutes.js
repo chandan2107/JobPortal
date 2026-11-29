@@ -7,11 +7,11 @@ const {
   getApplicationById,
   updateStatus,
 } = require("../controllers/applicationController");
-const { protect } = require("../middleware/authMiddleware");
+const { protect, requireEmailVerified } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-router.post("/:jobId", protect, applyToJob);
+router.post("/:jobId", protect, requireEmailVerified, applyToJob);
 router.get("/my", protect, getMyApplications);
 router.get("/my-all", protect, getAllEmployerApplicants);
 router.get("/job/:jobId", protect, getApplicantsForJob);

@@ -29,4 +29,14 @@ const protect = async (req, res, next) => {
   }
 };
 
-module.exports = { protect };
+const requireEmailVerified = (req, res, next) => {
+  if (req.user?.role === "jobSeeker" && !req.user?.isEmailVerified) {
+    return res.status(403).json({
+      message: "Please verify your email in your Profile page before using this feature.",
+      emailVerificationRequired: true,
+    });
+  }
+  next();
+};
+
+module.exports = { protect, requireEmailVerified };

@@ -8,6 +8,7 @@ import {
   Sparkles,
   CheckCircle2,
   Users,
+  Info,
 } from "lucide-react";
 import { CATEGORIES, JOB_TYPES } from "../../utils/data";
 import { useAuth } from "../../context/AuthContext";
@@ -34,7 +35,7 @@ const JobPostingPreview = ({ formData, setIsPreview }) => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-12">
+    <div className="max-w-5xl mx-auto space-y-6 pb-12">
       {/* Top Banner & Control Bar */}
       <div className="bg-gradient-to-r from-blue-600 via-blue-700 to-indigo-800 rounded-2xl p-6 text-white shadow-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -149,11 +150,28 @@ const JobPostingPreview = ({ formData, setIsPreview }) => {
               <p className="text-xs font-semibold text-gray-400 dark:text-zinc-500 uppercase tracking-wider mb-0.5">
                 Compensation
               </p>
-              <p className="text-2xl font-bold text-gray-900 dark:text-white">
-                {formatSalary(formData.salaryMin, formData.salaryMax)}
-                <span className="text-sm font-normal text-gray-500 dark:text-zinc-400 ml-2">
-                  per month
-                </span>
+              <p className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                {formData.salaryType === "lpa" ? (
+                  <>
+                    <span>{formData.salaryMin || "0"}LPA</span>
+                    <span
+                      className="relative group/ctc inline-flex items-center"
+                      title="Actual in-hand salary may vary based on deductions, taxes, and salary structure."
+                    >
+                      <Info className="w-3 h-3 text-gray-400 dark:text-zinc-500 hover:text-gray-600 dark:hover:text-zinc-300 cursor-help" />
+                      <span className="pointer-events-none opacity-0 group-hover/ctc:opacity-100 transition-opacity absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 w-64 px-2.5 py-1.5 rounded-lg bg-gray-900 dark:bg-zinc-800 text-white text-[11px] font-normal leading-snug text-center shadow-lg z-20">
+                        Actual in-hand salary may vary based on deductions, taxes, and salary structure.
+                      </span>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span>{formatSalary(formData.salaryMin, formData.salaryMax)}</span>
+                    <span className="text-sm font-normal text-gray-500 dark:text-zinc-400">
+                      per month
+                    </span>
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -165,20 +183,65 @@ const JobPostingPreview = ({ formData, setIsPreview }) => {
             <span className="w-1.5 h-6 bg-blue-600 rounded-full inline-block" />
             About This Role
           </h3>
-          <div className="text-gray-700 dark:text-zinc-300 leading-relaxed text-sm whitespace-pre-line bg-gray-50/50 dark:bg-zinc-950/60 p-5 rounded-xl border border-gray-200 dark:border-zinc-800">
-            {formData.description || "No description provided."}
-          </div>
+          {(() => {
+            const rawLines = String(formData.description || "")
+              .split(/\r?\n/)
+              .map((l) => l.trim())
+              .filter(Boolean);
+            const isNumbered = rawLines.length > 0 && rawLines.every((l) => /^\d+[.)]\s+/.test(l));
+            if (!isNumbered) {
+              return (
+                <div className="text-gray-700 dark:text-zinc-300 leading-relaxed text-sm whitespace-pre-line bg-gray-50/50 dark:bg-zinc-950/60 p-5 rounded-xl border border-gray-200 dark:border-zinc-800">
+                  {formData.description || "No description provided."}
+                </div>
+              );
+            }
+            return (
+              <ol className="space-y-2 bg-gray-50/50 dark:bg-zinc-950/60 p-5 rounded-xl border border-gray-200 dark:border-zinc-800">
+                {rawLines.map((line, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5 text-sm text-gray-700 dark:text-zinc-300 leading-relaxed">
+                    <span className="font-semibold text-gray-500 dark:text-zinc-400 w-5 flex-shrink-0 text-right">
+                      {idx + 1}.
+                    </span>
+                    <span>{line.replace(/^\d+[.)]\s+/, "")}</span>
+                  </li>
+                ))}
+              </ol>
+            );
+          })()}
         </div>
 
         {/* Requirements */}
         <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-200 dark:border-zinc-800 p-6 sm:p-8 space-y-4">
           <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-3">
-            <span className="w-1.5 h-6 bg-indigo-600 rounded-full inline-block" />
+            <span className="w-1.5 h-6 bg-blue-600 rounded-full inline-block" />
             What We're Looking For
           </h3>
-          <div className="text-gray-700 dark:text-zinc-300 leading-relaxed text-sm whitespace-pre-line bg-indigo-50/30 dark:bg-indigo-950/20 p-5 rounded-xl border border-indigo-200 dark:border-indigo-800/60">
-            {formData.requirements || "No requirements provided."}
-          </div>
+          {(() => {
+            const lines = String(formData.requirements || "")
+              .split(/\r?\n/)
+              .map((l) => l.replace(/^\s*(?:\d+[.)]\s*|[-•*]\s*)/, "").trim())
+              .filter(Boolean);
+            if (lines.length === 0) {
+              return (
+                <div className="text-gray-500 dark:text-zinc-400 text-sm bg-gray-50/50 dark:bg-zinc-950/60 p-5 rounded-xl border border-gray-200 dark:border-zinc-800">
+                  No requirements provided.
+                </div>
+              );
+            }
+            return (
+              <ol className="space-y-2 bg-gray-50/50 dark:bg-zinc-950/60 p-5 rounded-xl border border-gray-200 dark:border-zinc-800">
+                {lines.map((req, idx) => (
+                  <li key={idx} className="flex items-start gap-2.5 text-sm text-gray-700 dark:text-zinc-300 leading-relaxed">
+                    <span className="font-semibold text-gray-500 dark:text-zinc-400 w-5 flex-shrink-0 text-right">
+                      {idx + 1}.
+                    </span>
+                    <span>{req}</span>
+                  </li>
+                ))}
+              </ol>
+            );
+          })()}
         </div>
 
         {/* Bottom Bar */}

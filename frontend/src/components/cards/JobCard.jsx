@@ -9,8 +9,11 @@ const JobCard = ({ job, onClick, onToggleSave, onApply, saved, hideApply }) => {
   const isSaved = Boolean(job?.isSaved || saved);
   const isApplied = Boolean(job?.applicationStatus);
 
-  const formatSalary = (min, max) => {
+  const formatSalary = (min, max, salaryType) => {
     if (!min && !max) return "Salary negotiable";
+    if (salaryType === "lpa") {
+      return `${min || max}LPA`;
+    }
     const formatNumber = (num) => {
       if (!num && num !== 0) return "";
       const n = Number(num);
@@ -29,7 +32,7 @@ const JobCard = ({ job, onClick, onToggleSave, onApply, saved, hideApply }) => {
   return (
     <div
       onClick={onClick}
-      className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/90 hover:border-zinc-300 dark:hover:border-zinc-700 p-5 shadow-xs hover:shadow-md transition-all cursor-pointer relative group flex flex-col justify-between backdrop-blur-xs text-zinc-900 dark:text-zinc-100"
+      className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:border-zinc-300 dark:hover:border-zinc-700 p-5 shadow-xs hover:shadow-md transition-colors transition-shadow cursor-pointer relative group flex flex-col justify-between text-zinc-900 dark:text-zinc-100"
     >
       <div>
         {/* Company Logo, Title, and Bookmark Button */}
@@ -138,7 +141,7 @@ const JobCard = ({ job, onClick, onToggleSave, onApply, saved, hideApply }) => {
       <div className="mt-4 pt-3.5 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-3">
         <div className="flex flex-col min-w-0">
           <div className="text-base sm:text-[17px] font-bold font-mono text-zinc-950 dark:text-white truncate">
-            {formatSalary(job?.salaryMin, job?.salaryMax)}
+            {formatSalary(job?.salaryMin, job?.salaryMax, job?.salaryType)}
           </div>
           <div className="flex items-center text-[11px] text-zinc-400 dark:text-zinc-500 mt-0.5">
             <Calendar className="w-3 h-3 mr-1 text-zinc-400" />

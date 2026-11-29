@@ -1,4 +1,4 @@
-import { Download, X, CheckCircle, Clock, User, Briefcase, MapPin } from "lucide-react";
+import { Download, X, CheckCircle, Clock, User, Briefcase, MapPin, EyeIcon } from "lucide-react";
 import { useState } from "react";
 import { getInitials, openResumeUrl } from "../../utils/helper";
 import moment from "moment";
@@ -162,7 +162,7 @@ const ApplicantProfilePreview = ({
               }
               className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 border border-blue-500 dark:border-blue-400 text-blue-600 dark:text-blue-400 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors font-semibold text-sm disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              <Download className="w-4 h-4" />
+              <EyeIcon className="w-4 h-4" />
               View Resume
             </button>
             <button

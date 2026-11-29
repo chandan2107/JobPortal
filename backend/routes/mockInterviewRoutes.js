@@ -2,7 +2,7 @@ const express = require("express");
 const router = express.Router();
 const multer = require("multer");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
-const { protect } = require("../middleware/authMiddleware");
+const { protect, requireEmailVerified } = require("../middleware/authMiddleware");
 const { extractTextFromPdfBuffer } = require("./atsHelpers");
 const MockInterview = require("../models/MockInterview");
 const Resume = require("../models/Resume");
@@ -262,7 +262,7 @@ router.get("/config", protect, (req, res) => {
 });
 
 // ─── 1b. POST /api/mock-interview/upload-resume ───────────────────────────────
-router.post("/upload-resume", protect, upload.single("resume"), async (req, res) => {
+router.post("/upload-resume", protect, requireEmailVerified, upload.single("resume"), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ message: "Please upload a PDF resume." });
@@ -283,7 +283,7 @@ router.post("/upload-resume", protect, upload.single("resume"), async (req, res)
 });
 
 // ─── 2. POST /api/mock-interview/start ──────────────────────────────────────
-router.post("/start", protect, async (req, res) => {
+router.post("/start", protect, requireEmailVerified, async (req, res) => {
   try {
     const {
       mode = "quick",

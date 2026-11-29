@@ -1,7 +1,7 @@
 import DashboardLayout from "../../components/layout/DashboardLayout";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
-  AlertCircle, MapPin, IndianRupee, Briefcase, Users, Eye, Send, ArrowLeft, ShieldAlert, ShieldCheck
+  AlertCircle, MapPin, IndianRupee, Briefcase, Users, Eye, Send, ArrowLeft, ShieldAlert, ShieldCheck, Plus, X
 } from "lucide-react";
 import { API_PATHS } from "../../utils/apiPaths";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -14,6 +14,29 @@ import SelectField from "../../components/input/SelectField";
 import TextareaField from "../../components/input/TextareaField";
 import JobPostingPreview from "../../components/cards/JobPostingPreview";
 import { useAuth } from "../../context/AuthContext";
+
+const parseNumberedList = (text = "") => {
+  const lines = String(text)
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*(?:\d+[.)]\s*|[-•*]\s*)/, "").trim())
+    .filter(Boolean);
+  return lines.length > 0 ? lines : [""];
+};
+
+const formatNumberedList = (items) =>
+  items
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item, idx) => `${idx + 1}. ${item}`)
+    .join("\n");
+
+const isNumberedText = (text = "") => {
+  const lines = String(text)
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  return lines.length > 0 && lines.every((l) => /^\d+[.)]\s+/.test(l));
+};
 
 const JobPostingForm = () => {
   const navigate = useNavigate();
@@ -52,9 +75,22 @@ const JobPostingForm = () => {
     requirements: initialJobData?.requirements || "",
     salaryMin: initialJobData?.salaryMin != null ? String(initialJobData.salaryMin) : "",
     salaryMax: initialJobData?.salaryMax != null ? String(initialJobData.salaryMax) : "",
+    salaryType: initialJobData?.salaryType || "month",
     vacancies: initialJobData?.vacancies != null ? String(initialJobData.vacancies) : "",
   });
 
+  const [descMode, setDescMode] = useState(() =>
+    isNumberedText(initialJobData?.description) ? "numbered" : "paragraph"
+  );
+  const [descriptionItems, setDescriptionItems] = useState(() =>
+    parseNumberedList(initialJobData?.description)
+  );
+  const descriptionRefs = useRef([]);
+
+  const [requirementItems, setRequirementItems] = useState(() =>
+    parseNumberedList(initialJobData?.requirements)
+  );
+  const requirementRefs = useRef([]);
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isPreview, setIsPreview] = useState(false);
@@ -64,6 +100,56 @@ const JobPostingForm = () => {
     if (errors[field]) setErrors((prev) => ({ ...prev, [field]: "" }));
   };
 
+  const syncListField = (field, setItems, nextItems) => {
+    const safeItems = nextItems.length > 0 ? nextItems : [""];
+    setItems(safeItems);
+    handleInputChange(field, formatNumberedList(safeItems));
+  };
+
+  const handleListItemChange = (field, items, setItems, index, value) => {
+    if (/[\r\n]/.test(value)) {
+      const pastedLines = value
+        .split(/\r?\n/)
+        .map((line) => line.replace(/^\s*(?:\d+[.)]\s*|[-•*]\s*)/, "").trim())
+        .filter(Boolean);
+      if (pastedLines.length > 0) {
+        const next = [...items.slice(0, index), ...pastedLines, ...items.slice(index + 1)];
+        syncListField(field, setItems, next);
+        return;
+      }
+    }
+    const next = items.map((item, i) => (i === index ? value : item));
+    syncListField(field, setItems, next);
+  };
+
+  const handleAddListItem = (field, items, setItems, refs, focusIndex = null) => {
+    const targetIdx = focusIndex !== null ? focusIndex : items.length;
+    const next = [...items];
+    next.splice(targetIdx, 0, "");
+    syncListField(field, setItems, next);
+    setTimeout(() => {
+      refs.current[targetIdx]?.focus();
+    }, 0);
+  };
+
+  const handleRemoveListItem = (field, items, setItems, index) => {
+    if (items.length <= 1) {
+      syncListField(field, setItems, [""]);
+      return;
+    }
+    syncListField(field, setItems, items.filter((_, i) => i !== index));
+  };
+
+  const handleDescModeChange = (mode) => {
+    if (mode === descMode) return;
+    if (mode === "numbered") {
+      const parsed = parseNumberedList(formData.description);
+      setDescriptionItems(parsed);
+      handleInputChange("description", formatNumberedList(parsed));
+    }
+    setDescMode(mode);
+  };
+
   const validateForm = (data) => {
     const errs = {};
     if (!data.jobTitle.trim()) errs.jobTitle = "Job title is required";
@@ -71,9 +157,13 @@ const JobPostingForm = () => {
     if (!data.jobType) errs.jobType = "Please select a job type";
     if (!data.description.trim()) errs.description = "Job description is required";
     if (!data.requirements.trim()) errs.requirements = "Requirements are required";
-    if (!data.salaryMin || !data.salaryMax) {
+    if (data.salaryType === "lpa") {
+      if (!data.salaryMin || parseFloat(data.salaryMin) <= 0) {
+        errs.salary = "Please enter a valid CTC in LPA";
+      }
+    } else if (!data.salaryMin || !data.salaryMax) {
       errs.salary = "Both min and max salary are required";
-    } else if (parseInt(data.salaryMin) >= parseInt(data.salaryMax)) {
+    } else if (parseFloat(data.salaryMin) >= parseFloat(data.salaryMax)) {
       errs.salary = "Max salary must be greater than min salary";
     }
     if (data.vacancies && (isNaN(data.vacancies) || parseInt(data.vacancies) < 1)) {
@@ -98,7 +188,8 @@ const JobPostingForm = () => {
       category: formData.category,
       type: formData.jobType,
       salaryMin: Number(formData.salaryMin),
-      salaryMax: Number(formData.salaryMax),
+      salaryMax: formData.salaryType === "lpa" ? Number(formData.salaryMin) : Number(formData.salaryMax),
+      salaryType: formData.salaryType || "month",
       vacancies: formData.vacancies ? Number(formData.vacancies) : undefined,
     };
 
@@ -135,8 +226,12 @@ const JobPostingForm = () => {
               requirements: jobData.requirements || "",
               salaryMin: jobData.salaryMin != null ? String(jobData.salaryMin) : "",
               salaryMax: jobData.salaryMax != null ? String(jobData.salaryMax) : "",
+              salaryType: jobData.salaryType || "month",
               vacancies: jobData.vacancies != null ? String(jobData.vacancies) : "",
             });
+            setRequirementItems(parseNumberedList(jobData.requirements));
+            setDescriptionItems(parseNumberedList(jobData.description));
+            setDescMode(isNumberedText(jobData.description) ? "numbered" : "paragraph");
           }
         } catch (error) {
           console.error("Error fetching job details:", error);
@@ -152,8 +247,12 @@ const JobPostingForm = () => {
           requirements: "",
           salaryMin: "",
           salaryMax: "",
+          salaryType: "month",
           vacancies: "",
         });
+        setRequirementItems([""]);
+        setDescriptionItems([""]);
+        setDescMode("paragraph");
       }
     };
     fetchJobDetails();
@@ -216,7 +315,7 @@ const JobPostingForm = () => {
 
   return (
     <DashboardLayout activeMenu="post-job">
-      <div className="max-w-3xl mx-auto">
+      <div className="max-w-5xl mx-auto">
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div>
@@ -298,55 +397,287 @@ const JobPostingForm = () => {
               />
             </div>
 
-            <TextareaField
-              label="Job Description"
-              id="description"
-              placeholder="Describe the role and key responsibilities..."
-              value={formData.description}
-              onChange={(e) => handleInputChange("description", e.target.value)}
-              error={errors.description}
-              helperText="Include responsibilities, day-to-day tasks, and what the role entails"
-              required
-            />
-
-            <TextareaField
-              label="Requirements"
-              id="requirements"
-              placeholder="List key qualifications and skills..."
-              value={formData.requirements}
-              onChange={(e) => handleInputChange("requirements", e.target.value)}
-              error={errors.requirements}
-              helperText="Include required skills, education, and experience level"
-              required
-            />
-
-            {/* Salary Range */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 dark:text-zinc-300 mb-2">
-                Salary Range (INR ₹) <span className="text-red-500">*</span>
-              </label>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="relative">
-                  <IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500 w-4 h-4" />
-                  <input
-                    type="number"
-                    placeholder="Min salary (₹)"
-                    value={formData.salaryMin}
-                    onChange={(e) => handleInputChange("salaryMin", e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 bg-gray-50 dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl text-gray-900 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-500/20 focus:border-blue-500 dark:focus:border-blue-400 transition-all outline-none text-sm"
-                  />
-                </div>
-                <div className="relative">
-                  <IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500 w-4 h-4" />
-                  <input
-                    type="number"
-                    placeholder="Max salary (₹)"
-                    value={formData.salaryMax}
-                    onChange={(e) => handleInputChange("salaryMax", e.target.value)}
-                    className="w-full pl-10 pr-4 py-3 bg-gray-50 dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl text-gray-900 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-500/20 focus:border-blue-500 dark:focus:border-blue-400 transition-all outline-none text-sm"
-                  />
+            {/* Job Description (Paragraph or Numbered List) */}
+            <div className="flex flex-col gap-2 w-full">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-sm font-medium text-gray-700 dark:text-zinc-300">
+                  Job Description <span className="text-red-500 ml-0.5">*</span>
+                </label>
+                <div className="inline-flex items-center rounded-lg bg-gray-100 dark:bg-zinc-800 p-0.5 border border-gray-200 dark:border-zinc-700">
+                  <button
+                    type="button"
+                    onClick={() => handleDescModeChange("paragraph")}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                      descMode === "paragraph"
+                        ? "bg-white dark:bg-zinc-900 text-gray-900 dark:text-white shadow-2xs"
+                        : "text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white"
+                    }`}
+                  >
+                    Paragraph
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDescModeChange("numbered")}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                      descMode === "numbered"
+                        ? "bg-white dark:bg-zinc-900 text-gray-900 dark:text-white shadow-2xs"
+                        : "text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white"
+                    }`}
+                  >
+                    Numbered List
+                  </button>
                 </div>
               </div>
+
+              {descMode === "paragraph" ? (
+                <>
+                  <textarea
+                    id="description"
+                    placeholder="Describe the role and key responsibilities..."
+                    value={formData.description}
+                    onChange={(e) => handleInputChange("description", e.target.value)}
+                    rows={6}
+                    className={`w-full rounded-xl border px-4 py-2 text-sm outline-none transition bg-white dark:bg-zinc-950 text-gray-900 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 ${
+                      errors.description
+                        ? "border-red-500 focus:ring-2 focus:ring-red-200 dark:focus:ring-red-500/20"
+                        : "border-gray-300 dark:border-zinc-800 focus:border-blue-500 dark:focus:border-blue-400 focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-500/20"
+                    }`}
+                  />
+                  {!errors.description && (
+                    <p className="text-xs text-gray-500 dark:text-zinc-400">
+                      Include responsibilities, day-to-day tasks, and what the role entails
+                    </p>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="space-y-2.5">
+                    {descriptionItems.map((item, idx) => (
+                      <div key={idx} className="flex items-center gap-2.5">
+                        <span className="w-6 text-sm font-semibold text-gray-500 dark:text-zinc-400 text-right flex-shrink-0 select-none">
+                          {idx + 1}.
+                        </span>
+                        <input
+                          ref={(el) => (descriptionRefs.current[idx] = el)}
+                          type="text"
+                          value={item}
+                          onChange={(e) =>
+                            handleListItemChange("description", descriptionItems, setDescriptionItems, idx, e.target.value)
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              handleAddListItem("description", descriptionItems, setDescriptionItems, descriptionRefs, idx + 1);
+                            }
+                          }}
+                          placeholder={
+                            idx === 0
+                              ? "e.g., Build and maintain scalable React web applications"
+                              : "Add another responsibility..."
+                          }
+                          className={`flex-1 rounded-xl border px-4 py-2 text-sm outline-none transition bg-white dark:bg-zinc-950 text-gray-900 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 ${
+                            errors.description && idx === 0
+                              ? "border-red-500 focus:ring-2 focus:ring-red-200 dark:focus:ring-red-500/20"
+                              : "border-gray-300 dark:border-zinc-800 focus:border-blue-500 dark:focus:border-blue-400 focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-500/20"
+                          }`}
+                        />
+                        {(descriptionItems.length > 1 || item.trim() !== "") && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleRemoveListItem("description", descriptionItems, setDescriptionItems, idx)
+                            }
+                            className="p-2 text-gray-400 dark:text-zinc-500 hover:text-red-500 dark:hover:text-rose-400 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
+                            title="Remove point"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <div className="flex items-center justify-between pt-1">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleAddListItem("description", descriptionItems, setDescriptionItems, descriptionRefs)
+                      }
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Add Point
+                    </button>
+                    <p className="text-xs text-gray-400 dark:text-zinc-500 hidden sm:block">
+                      Press Enter to add next item
+                    </p>
+                  </div>
+                </>
+              )}
+
+              {errors.description && (
+                <div className="flex items-center gap-1 text-red-500 dark:text-red-400 text-xs mt-0.5">
+                  <AlertCircle size={14} />
+                  <span>{errors.description}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Numbered Requirements */}
+            <div className="flex flex-col gap-2 w-full">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium text-gray-700 dark:text-zinc-300">
+                  Requirements <span className="text-red-500 ml-0.5">*</span>
+                </label>
+                <span className="text-xs text-gray-400 dark:text-zinc-500">
+                  Auto-numbered list
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
+                {requirementItems.map((item, idx) => (
+                  <div key={idx} className="flex items-center gap-2.5">
+                    <span className="w-6 text-sm font-semibold text-gray-500 dark:text-zinc-400 text-right flex-shrink-0 select-none">
+                      {idx + 1}.
+                    </span>
+                    <input
+                      ref={(el) => (requirementRefs.current[idx] = el)}
+                      type="text"
+                      value={item}
+                      onChange={(e) =>
+                        handleListItemChange("requirements", requirementItems, setRequirementItems, idx, e.target.value)
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddListItem("requirements", requirementItems, setRequirementItems, requirementRefs, idx + 1);
+                        }
+                      }}
+                      placeholder={
+                        idx === 0
+                          ? "e.g., 2+ years of experience with React and TypeScript"
+                          : "Add another requirement..."
+                      }
+                      className={`flex-1 rounded-xl border px-4 py-2 text-sm outline-none transition bg-white dark:bg-zinc-950 text-gray-900 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 ${
+                        errors.requirements && idx === 0
+                          ? "border-red-500 focus:ring-2 focus:ring-red-200 dark:focus:ring-red-500/20"
+                          : "border-gray-300 dark:border-zinc-800 focus:border-blue-500 dark:focus:border-blue-400 focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-500/20"
+                      }`}
+                    />
+                    {(requirementItems.length > 1 || item.trim() !== "") && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleRemoveListItem("requirements", requirementItems, setRequirementItems, idx)
+                        }
+                        className="p-2 text-gray-400 dark:text-zinc-500 hover:text-red-500 dark:hover:text-rose-400 hover:bg-gray-100 dark:hover:bg-zinc-800 rounded-lg transition-colors cursor-pointer"
+                        title="Remove requirement"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleAddListItem("requirements", requirementItems, setRequirementItems, requirementRefs)
+                  }
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 px-3 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Add Requirement
+                </button>
+                <p className="text-xs text-gray-400 dark:text-zinc-500 hidden sm:block">
+                  Press Enter to add next item
+                </p>
+              </div>
+
+              {errors.requirements && (
+                <div className="flex items-center gap-1 text-red-500 dark:text-red-400 text-xs mt-0.5">
+                  <AlertCircle size={14} />
+                  <span>{errors.requirements}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Salary Range / CTC */}
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <label className="block text-sm font-semibold text-gray-700 dark:text-zinc-300">
+                  {formData.salaryType === "lpa" ? "Annual CTC (LPA)" : "Salary Range (INR ₹ / month)"} <span className="text-red-500">*</span>
+                </label>
+                <div className="inline-flex items-center rounded-lg bg-gray-100 dark:bg-zinc-800 p-0.5 border border-gray-200 dark:border-zinc-700">
+                  <button
+                    type="button"
+                    onClick={() => handleInputChange("salaryType", "month")}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                      formData.salaryType !== "lpa"
+                        ? "bg-white dark:bg-zinc-900 text-gray-900 dark:text-white shadow-2xs"
+                        : "text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white"
+                    }`}
+                  >
+                    Per Month
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleInputChange("salaryType", "lpa")}
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                      formData.salaryType === "lpa"
+                        ? "bg-white dark:bg-zinc-900 text-gray-900 dark:text-white shadow-2xs"
+                        : "text-gray-500 dark:text-zinc-400 hover:text-gray-900 dark:hover:text-white"
+                    }`}
+                  >
+                    LPA
+                  </button>
+                </div>
+              </div>
+              {formData.salaryType === "lpa" ? (
+                <div className="relative">
+                  <IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500 w-4 h-4" />
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    placeholder="e.g., 8, 16, 20"
+                    value={formData.salaryMin}
+                    onChange={(e) => handleInputChange("salaryMin", e.target.value)}
+                    className="w-full pl-10 pr-14 py-3 bg-gray-50 dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl text-gray-900 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-500/20 focus:border-blue-500 dark:focus:border-blue-400 transition-all outline-none text-sm"
+                  />
+                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400 dark:text-zinc-500 select-none">
+                    LPA
+                  </span>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="relative">
+                    <IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500 w-4 h-4" />
+                    <input
+                      type="number"
+                      step="1"
+                      min="0"
+                      placeholder="Min salary (₹)"
+                      value={formData.salaryMin}
+                      onChange={(e) => handleInputChange("salaryMin", e.target.value)}
+                      className="w-full pl-10 pr-4 py-3 bg-gray-50 dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl text-gray-900 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-500/20 focus:border-blue-500 dark:focus:border-blue-400 transition-all outline-none text-sm"
+                    />
+                  </div>
+                  <div className="relative">
+                    <IndianRupee className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-zinc-500 w-4 h-4" />
+                    <input
+                      type="number"
+                      step="1"
+                      min="0"
+                      placeholder="Max salary (₹)"
+                      value={formData.salaryMax}
+                      onChange={(e) => handleInputChange("salaryMax", e.target.value)}
+                      className="w-full pl-10 pr-4 py-3 bg-gray-50 dark:bg-zinc-950 border border-gray-200 dark:border-zinc-800 rounded-xl text-gray-900 dark:text-zinc-100 placeholder:text-gray-400 dark:placeholder:text-zinc-500 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-500/20 focus:border-blue-500 dark:focus:border-blue-400 transition-all outline-none text-sm"
+                    />
+                  </div>
+                </div>
+              )}
               {errors.salary && (
                 <div className="flex items-center gap-2 mt-2 text-sm text-red-600 dark:text-rose-400 bg-red-50 dark:bg-rose-950/40 border border-red-100 dark:border-rose-800/60 px-3 py-2 rounded-lg">
                   <AlertCircle className="w-4 h-4 flex-shrink-0" />

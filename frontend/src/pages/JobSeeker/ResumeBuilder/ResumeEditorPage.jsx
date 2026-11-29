@@ -791,18 +791,6 @@ const ResumeEditorPage = () => {
         <div className="flex items-center gap-1.5">
           <h3 className="text-sm font-semibold text-zinc-900 flex items-center gap-1.5">
             <span>{title}</span>
-            <button
-              type="button"
-              onClick={() => toggleSectionVisibility(sectionKey)}
-              className="p-1 rounded-md text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100 transition-colors cursor-pointer"
-              title={isVisible ? "Visible on resume (click to hide)" : "Hidden from resume (click to show)"}
-            >
-              {isVisible ? (
-                <Eye className="w-4 h-4 text-zinc-600 hover:text-blue-600" />
-              ) : (
-                <EyeOff className="w-4 h-4 text-zinc-400" />
-              )}
-            </button>
           </h3>
           {!isVisible && (
             <span className="text-[10px] font-medium text-zinc-500 bg-zinc-100 border border-zinc-200 px-1.5 py-0.5 rounded">
@@ -1013,21 +1001,6 @@ const ResumeEditorPage = () => {
                   >
                     <t.icon className={`${focusMode ? "w-4 h-4 sm:w-4.5 sm:h-4.5" : "w-3.5 h-3.5"} ${activeTab === t.id ? t.accent : isSectionHidden ? "text-zinc-300" : "text-zinc-400"}`} />
                     <span>{t.label}</span>
-                    {t.id !== "personal" && (
-                      <span
-                        role="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleSectionVisibility(t.id);
-                        }}
-                        className={`p-0.5 rounded hover:bg-black/5 transition-colors cursor-pointer ${
-                          isSectionHidden ? "text-zinc-400 hover:text-rose-600" : "text-zinc-400 hover:text-blue-600"
-                        }`}
-                        title={isSectionHidden ? `Section hidden from resume (click to show)` : `Section visible on resume (click to hide)`}
-                      >
-                        {isSectionHidden ? <EyeOff className="w-3.5 h-3.5 text-zinc-400" /> : <Eye className="w-3.5 h-3.5" />}
-                      </span>
-                    )}
                   </button>
                 );
               })}

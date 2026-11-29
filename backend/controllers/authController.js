@@ -8,6 +8,7 @@ const cookieOptions = {
   httpOnly: true,                                  // JS cannot read the cookie
   secure: process.env.NODE_ENV === "production",   // HTTPS only in prod
   sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+  path: "/",
   maxAge: 60 * 24 * 60 * 60 * 1000,              // 60 days in ms
 };
 
@@ -41,9 +42,16 @@ exports.register = async (req, res) => {
       companyName: user.companyName || "",
       companyDescription: user.companyDescription || "",
       companyLogo: user.companyLogo || "",
+      companyWebsite: user.companyWebsite || "",
+      companyLinkedIn: user.companyLinkedIn || "",
+      companyIndustry: user.companyIndustry || "",
+      companySize: user.companySize || "",
+      companyLocation: user.companyLocation || "",
+      companyFoundedYear: user.companyFoundedYear || "",
       resume: user.resume || "",
       verificationStatus: user.verificationStatus || "none",
       verificationNote: user.verificationNote || "",
+      isEmailVerified: Boolean(user.isEmailVerified),
       token,
     });
   } catch (err) {
@@ -111,9 +119,10 @@ exports.verifyOtp = async (req, res) => {
       return res.status(400).json({ message: "Invalid OTP. Please try again." });
     }
 
-    // Clear OTP fields
+    // Clear OTP fields and mark email verified
     user.otp = undefined;
     user.otpExpiry = undefined;
+    user.isEmailVerified = true;
     await user.save();
 
     // Issue JWT
@@ -129,9 +138,16 @@ exports.verifyOtp = async (req, res) => {
       companyName: user.companyName || "",
       companyDescription: user.companyDescription || "",
       companyLogo: user.companyLogo || "",
+      companyWebsite: user.companyWebsite || "",
+      companyLinkedIn: user.companyLinkedIn || "",
+      companyIndustry: user.companyIndustry || "",
+      companySize: user.companySize || "",
+      companyLocation: user.companyLocation || "",
+      companyFoundedYear: user.companyFoundedYear || "",
       resume: user.resume || "",
       verificationStatus: user.verificationStatus || "none",
       verificationNote: user.verificationNote || "",
+      isEmailVerified: Boolean(user.isEmailVerified),
       token,
     });
   } catch (err) {
@@ -184,9 +200,74 @@ exports.requestVerification = async (req, res) => {
   }
 };
 
+// Send OTP for email verification from Profile page
+exports.sendEmailVerificationOtp = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    if (user.isEmailVerified) {
+      return res.status(400).json({ message: "Your email is already verified." });
+    }
+
+    const otp = generateOtp();
+    user.otp = await bcrypt.hash(otp, 10);
+    user.otpExpiry = new Date(Date.now() + 5 * 60 * 1000);
+    await user.save();
+
+    await sendOtpEmail(user.email, otp);
+
+    res.json({ message: "Verification OTP sent to your email." });
+  } catch (err) {
+    console.error("Send email verification OTP error:", err);
+    res.status(500).json({ message: err.message || "Failed to send verification OTP." });
+  }
+};
+
+// Verify OTP from Profile page and mark email verified
+exports.verifyEmailOtp = async (req, res) => {
+  try {
+    const { otp } = req.body;
+    if (!otp) {
+      return res.status(400).json({ message: "OTP is required" });
+    }
+
+    const user = await User.findById(req.user._id);
+    if (!user || !user.otp || !user.otpExpiry) {
+      return res.status(400).json({ message: "No pending OTP. Please request a new one." });
+    }
+
+    if (new Date() > user.otpExpiry) {
+      user.otp = undefined;
+      user.otpExpiry = undefined;
+      await user.save();
+      return res.status(400).json({ message: "OTP has expired. Please request a new one." });
+    }
+
+    const isMatch = await bcrypt.compare(String(otp).trim(), user.otp);
+    if (!isMatch) {
+      return res.status(400).json({ message: "Invalid OTP. Please try again." });
+    }
+
+    user.otp = undefined;
+    user.otpExpiry = undefined;
+    user.isEmailVerified = true;
+    await user.save();
+
+    res.json({
+      message: "Email verified successfully!",
+      isEmailVerified: true,
+    });
+  } catch (err) {
+    console.error("Verify email OTP error:", err);
+    res.status(500).json({ message: err.message || "Failed to verify OTP." });
+  }
+};
+
 // Logout — clear the cookie
 exports.logout = (req, res) => {
-  res.clearCookie("token", { ...cookieOptions, maxAge: 0 });
+  const { maxAge, ...clearCookieOptions } = cookieOptions;
+  res.clearCookie("token", clearCookieOptions);
   res.json({ message: "Logged out successfully" });
 };
 

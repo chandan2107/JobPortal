@@ -207,6 +207,11 @@ const JobSeekerDashboard = () => {
       navigate("/login");
       return;
     }
+    if (!isSaved && user?.role === "jobSeeker" && !user?.isEmailVerified) {
+      toast.error("Please verify your email in your Profile page first.");
+      navigate("/profile");
+      return;
+    }
     try {
       if (isSaved) {
         await axiosInstance.delete(API_PATHS.SAVED_JOBS.UNSAVE_JOB(jobId));
@@ -219,7 +224,7 @@ const JobSeekerDashboard = () => {
       fetchRecommendedJobs();
     } catch (err) {
       console.log("Error:", err);
-      toast.error("Something went wrong! Try again later");
+      toast.error(err?.response?.data?.message || "Something went wrong! Try again later");
     }
   };
 
@@ -227,6 +232,11 @@ const JobSeekerDashboard = () => {
     if (!isAuthenticated || !user) {
       toast.error("Please login to apply for jobs");
       navigate("/login");
+      return;
+    }
+    if (user?.role === "jobSeeker" && !user?.isEmailVerified) {
+      toast.error("Please verify your email in your Profile page first.");
+      navigate("/profile");
       return;
     }
     try {
@@ -320,7 +330,7 @@ const JobSeekerDashboard = () => {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-50/50 dark:bg-[#090c15] text-zinc-900 dark:text-zinc-100 transition-colors relative overflow-hidden">
+    <div className="min-h-screen bg-zinc-50/50 dark:bg-[#090c15] text-zinc-900 dark:text-zinc-100 transition-colors relative overflow-x-clip">
       {/* Background Dot Grid */}
       <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(#e4e4e7_1px,transparent_1px)] dark:bg-[radial-gradient(#1e2638_1px,transparent_1px)] [background-size:24px_24px] opacity-70 dark:opacity-30" />
 
@@ -333,7 +343,7 @@ const JobSeekerDashboard = () => {
         <div className="flex flex-col lg:flex-row gap-8">
           {/* Desktop Sidebar Filters */}
           <div className="hidden lg:block w-1/4">
-            <div className="bg-white dark:bg-zinc-900/90 p-6 rounded-2xl shadow-xs border border-zinc-200 dark:border-zinc-800 sticky top-24 backdrop-blur-xs">
+            <div className="bg-white dark:bg-zinc-900 p-6 rounded-2xl shadow-xs border border-zinc-200 dark:border-zinc-800 sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto">
               <h3 className="text-base font-extrabold text-zinc-900 dark:text-zinc-100 mb-5 tracking-tight">
                 Filter Jobs
               </h3>

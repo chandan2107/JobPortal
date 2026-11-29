@@ -114,24 +114,35 @@ exports.getJobsEmployer = async (req, res) => {
     const role = req.user.role;
 
     if (role !== "employer") {
-      return res.status(403).json({message: "Access denied"});
+      return res.status(403).json({ message: "Access denied" });
     }
 
     // Get all jobs posted by employer
     const jobs = await Job.find({ company: userId })
-      .populate("company", "name companyName companyLogo")
-      .lean(); // .lean() makes jobs plain JS objects so we can add new fields
+      .sort({ createdAt: -1 })
+      .lean();
 
-    // Count applications for each job
-    const jobsWithApplicationCounts = await Promise.all(
-      jobs.map(async (job) => {
-        const applicationCount = await Application.countDocuments({ job: job._id });
-        return {
-          ...job,
-          applicationCount,
-        };
-      })
-    );
+    const jobIds = jobs.map((job) => job._id);
+    const counts = jobIds.length > 0
+      ? await Application.aggregate([
+          { $match: { job: { $in: jobIds } } },
+          { $group: { _id: "$job", count: { $sum: 1 } } },
+        ])
+      : [];
+    const countMap = new Map(counts.map((c) => [String(c._id), c.count]));
+
+    const companyInfo = {
+      _id: req.user._id,
+      name: req.user.name,
+      companyName: req.user.companyName,
+      companyLogo: req.user.companyLogo,
+    };
+
+    const jobsWithApplicationCounts = jobs.map((job) => ({
+      ...job,
+      company: companyInfo,
+      applicationCount: countMap.get(String(job._id)) || 0,
+    }));
 
     res.json(jobsWithApplicationCounts);
   } catch (err) {

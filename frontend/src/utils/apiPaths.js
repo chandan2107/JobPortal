@@ -13,6 +13,8 @@ export const API_PATHS = {
     UPDATE_PROFILE: "/api/user/profile",
     DELETE_RESUME: "/api/user/resume",
     REQUEST_VERIFICATION: "/api/auth/request-verification",
+    SEND_EMAIL_OTP: "/api/auth/send-email-otp",
+    VERIFY_EMAIL_OTP: "/api/auth/verify-email-otp",
   },
 
   ADMIN: {

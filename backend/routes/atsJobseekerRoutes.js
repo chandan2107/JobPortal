@@ -3,7 +3,7 @@ const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
-const { protect } = require("../middleware/authMiddleware");
+const { protect, requireEmailVerified } = require("../middleware/authMiddleware");
 const { extractTextFromPdfBuffer } = require("./atsHelpers");
 const ragService = require("../services/ragService");
 const AtsScan = require("../models/AtsScan");
@@ -87,7 +87,7 @@ const getGeminiResult = async (prompt) => {
 // ─── POST /api/ats/jobseeker/scan ───────────────────────────────────────────
 // Job-seeker uploads a resume PDF + pastes a Job Description to get ATS score.
 // Returns: score, label, summary, strengths, weaknesses, missingSkills, improvements
-router.post("/jobseeker/scan", protect, upload.single("resume"), async (req, res) => {
+router.post("/jobseeker/scan", protect, requireEmailVerified, upload.single("resume"), async (req, res) => {
   let filePath = null;
   try {
     if (req.user.role !== "jobSeeker") {

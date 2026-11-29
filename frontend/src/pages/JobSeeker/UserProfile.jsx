@@ -22,6 +22,9 @@ import {
   UploadCloud,
   Check,
   Pencil,
+  ShieldCheck,
+  ShieldAlert,
+  Loader2,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
@@ -74,6 +77,47 @@ const UserProfile = () => {
   const [skillInput, setSkillInput] = useState("");
   const [uploading, setUploading] = useState({ avatar: false, resume: false });
   const [saving, setSaving] = useState(false);
+
+  // Email verification state
+  const [otpSent, setOtpSent] = useState(false);
+  const [emailOtp, setEmailOtp] = useState("");
+  const [sendingOtp, setSendingOtp] = useState(false);
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+
+  const handleSendEmailOtp = async () => {
+    setSendingOtp(true);
+    try {
+      const res = await axiosInstance.post(API_PATHS.AUTH.SEND_EMAIL_OTP);
+      toast.success(res.data?.message || "Verification OTP sent to your email!");
+      setOtpSent(true);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to send verification OTP.");
+    } finally {
+      setSendingOtp(false);
+    }
+  };
+
+  const handleVerifyEmailOtp = async (e) => {
+    e.preventDefault();
+    if (!emailOtp.trim() || emailOtp.trim().length < 6) {
+      toast.error("Please enter the 6-digit OTP.");
+      return;
+    }
+    setVerifyingOtp(true);
+    try {
+      const res = await axiosInstance.post(API_PATHS.AUTH.VERIFY_EMAIL_OTP, {
+        otp: emailOtp.trim(),
+      });
+      toast.success(res.data?.message || "Email verified successfully!");
+      updateUser({ isEmailVerified: true });
+      setOtpSent(false);
+      setEmailOtp("");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Invalid or expired OTP.");
+    } finally {
+      setVerifyingOtp(false);
+    }
+  };
 
   const handleInputChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -262,10 +306,10 @@ const UserProfile = () => {
                   </p>
                 )}
 
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-zinc-400 font-medium pt-0.5">
-                  <span className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-500 dark:text-zinc-400 font-medium pt-0.5">
+                  <span className="flex items-center gap-1.5">
                     <Mail className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
-                    {profileData.email}
+                    <span>{profileData.email}</span>
                   </span>
                   {profileData.phone && (
                     <span className="flex items-center gap-1">
@@ -348,14 +392,55 @@ const UserProfile = () => {
                   <p className="text-[11px] font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider mb-1">
                     Email Address
                   </p>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <p className="text-sm font-semibold text-slate-900 dark:text-zinc-100">
                       {profileData.email || "—"}
                     </p>
-                    <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/60">
-                      Verified
-                    </span>
+                    {user?.isEmailVerified ? (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/60">
+                        <ShieldCheck className="w-3 h-3" /> Verified
+                      </span>
+                    ) : !otpSent && (
+                      <button
+                        type="button"
+                        onClick={handleSendEmailOtp}
+                        disabled={sendingOtp}
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-blue-600 hover:bg-blue-700 text-white transition-colors disabled:opacity-60 cursor-pointer"
+                      >
+                        {sendingOtp ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
+                        {sendingOtp ? "Sending..." : "Verify"}
+                      </button>
+                    )}
                   </div>
+                  {otpSent && !user?.isEmailVerified && (
+                    <form onSubmit={handleVerifyEmailOtp} className="flex flex-wrap items-center gap-2 mt-2.5">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={emailOtp}
+                        onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, ""))}
+                        placeholder="Enter 6-digit OTP"
+                        className="w-36 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-950 text-xs font-mono font-bold tracking-widest text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                      />
+                      <button
+                        type="submit"
+                        disabled={verifyingOtp}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer"
+                      >
+                        {verifyingOtp ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
+                        {verifyingOtp ? "Verifying..." : "Confirm"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSendEmailOtp}
+                        disabled={sendingOtp}
+                        className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50 cursor-pointer"
+                      >
+                        {sendingOtp ? "Resending..." : "Resend"}
+                      </button>
+                    </form>
+                  )}
                 </div>
 
                 {profileData.jobTitle?.trim() && (
@@ -590,9 +675,15 @@ const UserProfile = () => {
                 <div>
                   <label className="flex items-center justify-between text-xs font-bold text-slate-700 dark:text-zinc-300 uppercase tracking-wider mb-2">
                     <span>Email Address</span>
-                    <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/60">
-                      Verified
-                    </span>
+                    {user?.isEmailVerified ? (
+                      <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800/60">
+                        Verified
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-full border border-amber-200 dark:border-amber-800/60">
+                        Unverified
+                      </span>
+                    )}
                   </label>
                   <input
                     type="email"

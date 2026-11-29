@@ -11,6 +11,12 @@ exports.updateProfile = async (req, res) => {
       companyName,
       companyDescription,
       companyLogo,
+      companyWebsite,
+      companyLinkedIn,
+      companyIndustry,
+      companySize,
+      companyLocation,
+      companyFoundedYear,
       resume,
       jobTitle,
       phone,
@@ -82,6 +88,12 @@ exports.updateProfile = async (req, res) => {
       if (companyName !== undefined) user.companyName = companyName;
       if (companyDescription !== undefined) user.companyDescription = companyDescription;
       if (companyLogo !== undefined) user.companyLogo = companyLogo;
+      if (companyWebsite !== undefined) user.companyWebsite = companyWebsite;
+      if (companyLinkedIn !== undefined) user.companyLinkedIn = companyLinkedIn;
+      if (companyIndustry !== undefined) user.companyIndustry = companyIndustry;
+      if (companySize !== undefined) user.companySize = companySize;
+      if (companyLocation !== undefined) user.companyLocation = companyLocation;
+      if (companyFoundedYear !== undefined) user.companyFoundedYear = companyFoundedYear;
     }
 
     await user.save();
@@ -95,6 +107,12 @@ exports.updateProfile = async (req, res) => {
       companyName: user.companyName,
       companyDescription: user.companyDescription,
       companyLogo: user.companyLogo,
+      companyWebsite: user.companyWebsite || "",
+      companyLinkedIn: user.companyLinkedIn || "",
+      companyIndustry: user.companyIndustry || "",
+      companySize: user.companySize || "",
+      companyLocation: user.companyLocation || "",
+      companyFoundedYear: user.companyFoundedYear || "",
       resume: user.resume || "",
       jobTitle: user.jobTitle || "",
       phone: user.phone || "",
@@ -108,6 +126,7 @@ exports.updateProfile = async (req, res) => {
       resumeHeadline: user.resumeHeadline || "",
       verificationStatus: user.verificationStatus || "none",
       verificationNote: user.verificationNote || "",
+      isEmailVerified: Boolean(user.isEmailVerified),
     });
   } catch (err) {
     res.status(500).json({ message: err.message });

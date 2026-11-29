@@ -159,15 +159,16 @@ const Login = () => {
   const { login, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
 
-  // Redirect already-authenticated users away from login page
-  if (isAuthenticated && user) {
-    const dest = user.role === 'employer' ? '/employer-dashboard' : '/find-jobs';
-    navigate(dest, { replace: true });
-    return null;
-  }
-
   // Step: 'credentials' | 'otp' | 'success'
   const [step, setStep] = useState('credentials');
+
+  // Redirect already-authenticated users away from login page
+  useEffect(() => {
+    if (step === 'credentials' && isAuthenticated && user) {
+      const dest = user.role === 'employer' ? '/employer-dashboard' : '/find-jobs';
+      navigate(dest, { replace: true });
+    }
+  }, [step, isAuthenticated, user, navigate]);
 
   /* Credentials step state */
   const [formData, setFormData] = useState({ email: '', password: '', rememberMe: false });
