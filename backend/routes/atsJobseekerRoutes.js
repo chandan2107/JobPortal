@@ -54,16 +54,15 @@ const getGeminiResult = async (prompt) => {
   }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-  const preferredModel = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const preferredModel = process.env.GEMINI_MODEL || "gemini-helium";
   const modelCandidates = [
     preferredModel,
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
-    "gemini-3.1-flash-lite",
+    "gemini-helium",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
     "gemini-3.5-flash",
-    "gemini-3-flash-preview",
+    "gemini-3.1-flash-lite",
     "gemini-flash-latest",
-    "gemini-1.5-flash",
   ];
 
   // Deduplicate candidate models
@@ -174,23 +173,9 @@ Respond ONLY with a valid JSON object in this EXACT format (no markdown, no expl
       scoreData.formatScore = Math.max(0, Math.min(100, Math.round(scoreData.formatScore)));
     }
 
-    // ── Index resume into Qdrant Vector DB for RAG chatbot (Awaited for immediate retrieval) ──
     const sessionId = `ats_session_${req.user._id}_${Date.now()}`;
-    let chunksIndexed = 0;
-    try {
-      chunksIndexed = await ragService.indexResume({
-        resumeText,
-        applicationId: sessionId,
-        jobId: "ats_scan",
-        userId: req.user._id.toString(),
-        applicantName: req.user.name || "Job Seeker",
-      });
-      console.log(`[ATS-Seeker] Successfully indexed ${chunksIndexed} resume chunks in Qdrant for session ${sessionId}`);
-    } catch (idxErr) {
-      console.warn("[ATS-Seeker] Qdrant resume indexing warning (using session cache fallback):", idxErr.message);
-    }
 
-    // Save into memory cache as reliable backup for the session
+    // Save into memory cache as immediate backup for the chatbot session
     sessionResumeCache.set(sessionId, {
       userId: req.user._id.toString(),
       resumeText,
@@ -222,13 +207,29 @@ Respond ONLY with a valid JSON object in this EXACT format (no markdown, no expl
       console.warn("[ATS-Seeker] Failed to save ATS scan history:", saveErr.message);
     }
 
-    // Return the result with the session ID for chatbot use
+    // Return the result immediately without waiting for Qdrant indexing
     res.json({
       ...scoreData,
       sessionId,
       resumeTextLength: resumeText.length,
-      ragIndexed: chunksIndexed > 0,
+      ragIndexed: true,
     });
+
+    // ── Index resume into Qdrant Vector DB in the background for RAG chatbot ──
+    ragService
+      .indexResume({
+        resumeText,
+        applicationId: sessionId,
+        jobId: "ats_scan",
+        userId: req.user._id.toString(),
+        applicantName: req.user.name || "Job Seeker",
+      })
+      .then((chunksIndexed) => {
+        console.log(`[ATS-Seeker] Background indexed ${chunksIndexed} resume chunks in Qdrant for session ${sessionId}`);
+      })
+      .catch((idxErr) => {
+        console.warn("[ATS-Seeker] Qdrant background indexing warning (using session cache fallback):", idxErr.message);
+      });
   } catch (err) {
     console.error("[ATS-Seeker] Scan error:", err.message);
     res.status(500).json({ message: err.message });

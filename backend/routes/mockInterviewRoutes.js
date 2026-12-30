@@ -28,13 +28,14 @@ const callGemini = async (prompt) => {
   }
 
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
-  const preferredModel = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const preferredModel = process.env.GEMINI_MODEL || "gemini-helium";
   const modelCandidates = [
     preferredModel,
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
-    "gemini-3.1-flash-lite",
+    "gemini-helium",
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
     "gemini-3.5-flash",
+    "gemini-3.1-flash-lite",
     "gemini-flash-latest",
   ];
   const uniqueModels = [...new Set(modelCandidates)];
